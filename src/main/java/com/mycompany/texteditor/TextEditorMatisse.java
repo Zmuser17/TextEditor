@@ -2,16 +2,53 @@ package com.mycompany.texteditor;
 
 /**
  * Текстовый редактор, созданный в визуальном редакторе NetBeans (Matisse).
- * Практики 2-3: меню File (New, Open, Save), BorderLayout,
- * перехват закрытия окна и перенос слов.
+ * Практики 2-5: меню File (New, Open, Save, Save As), меню Edit
+ * (Undo, Redo, Cut, Copy, Paste, Clear All, Toggle Dark Mode),
+ * перехват закрытия окна, перенос слов, имя файла и признак изменений
+ * в заголовке, подсчет слов и символов, темная тема.
  */
 public class TextEditorMatisse extends javax.swing.JFrame {
+
+    private static final String APP_NAME = "Text Editor";
+
+    // Файл, открытый или сохраненный последним (null - новый документ)
+    private java.io.File currentFile = null;
+
+    // История правок для Undo/Redo
+    private javax.swing.undo.UndoManager undoManager = new javax.swing.undo.UndoManager();
+
+    // Текущая тема оформления
+    private boolean isDarkMode = false;
+
+    // true, пока программа сама заменяет текст (открытие файла, New),
+    // чтобы такая замена не считалась правкой пользователя
+    private boolean loadingText = false;
 
     /**
      * Creates new form TextEditorMatisse
      */
     public TextEditorMatisse() {
         initComponents();
+        updateWindowTitle();
+
+        // Attach the undo manager to listen for document edits
+        txtArea.getDocument().addUndoableEditListener(new javax.swing.event.UndoableEditListener() {
+            @Override
+            public void undoableEditHappened(javax.swing.event.UndoableEditEvent e) {
+                undoManager.addEdit(e.getEdit());
+            }
+        });
+
+        // Any change of the document (typing, paste, cut, undo, Clear All)
+        // marks the file as modified and refreshes the counters
+        txtArea.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { textChanged(); }
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { textChanged(); }
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { }
+        });
     }
 
     /**
@@ -25,11 +62,25 @@ public class TextEditorMatisse extends javax.swing.JFrame {
 
         jScrollPane1 = new javax.swing.JScrollPane();
         txtArea = new javax.swing.JTextArea();
+        statusBarPanel = new javax.swing.JPanel();
+        lblCounts = new javax.swing.JLabel();
         jMenuBar1 = new javax.swing.JMenuBar();
         jMenu1 = new javax.swing.JMenu();
-        menuNew = new javax.swing.JMenuItem();
-        menuOpen = new javax.swing.JMenuItem();
-        menuSave = new javax.swing.JMenuItem();
+        menuItemNew = new javax.swing.JMenuItem();
+        menuItemOpen = new javax.swing.JMenuItem();
+        jSeparator1 = new javax.swing.JPopupMenu.Separator();
+        menuItemSave = new javax.swing.JMenuItem();
+        menuItemSaveAs = new javax.swing.JMenuItem();
+        jMenu2 = new javax.swing.JMenu();
+        menuItemUndo = new javax.swing.JMenuItem();
+        menuItemRedo = new javax.swing.JMenuItem();
+        jSeparator2 = new javax.swing.JPopupMenu.Separator();
+        menuItemCut = new javax.swing.JMenuItem();
+        menuItemCopy = new javax.swing.JMenuItem();
+        menuItemPaste = new javax.swing.JMenuItem();
+        menuItemClearAll = new javax.swing.JMenuItem();
+        jSeparator3 = new javax.swing.JPopupMenu.Separator();
+        menuItemToggleTheme = new javax.swing.JMenuItem();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
         setTitle("Text Editor");
@@ -45,37 +96,130 @@ public class TextEditorMatisse extends javax.swing.JFrame {
         txtArea.setLineWrap(true);
         txtArea.setRows(5);
         txtArea.setWrapStyleWord(true);
+        txtArea.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                txtAreaKeyReleased(evt);
+            }
+        });
         jScrollPane1.setViewportView(txtArea);
 
         getContentPane().add(jScrollPane1, java.awt.BorderLayout.CENTER);
 
+        statusBarPanel.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
+
+        lblCounts.setText("Words: 0 | Characters: 0");
+        statusBarPanel.add(lblCounts);
+
+        getContentPane().add(statusBarPanel, java.awt.BorderLayout.SOUTH);
+
         jMenu1.setText("File");
 
-        menuNew.setText("New");
-        menuNew.addActionListener(new java.awt.event.ActionListener() {
+        menuItemNew.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_N, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemNew.setText("New");
+        menuItemNew.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                menuNewActionPerformed(evt);
+                menuItemNewActionPerformed(evt);
             }
         });
-        jMenu1.add(menuNew);
+        jMenu1.add(menuItemNew);
 
-        menuOpen.setText("Open");
-        menuOpen.addActionListener(new java.awt.event.ActionListener() {
+        menuItemOpen.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_O, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemOpen.setText("Open...");
+        menuItemOpen.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                menuOpenActionPerformed(evt);
+                menuItemOpenActionPerformed(evt);
             }
         });
-        jMenu1.add(menuOpen);
+        jMenu1.add(menuItemOpen);
+        jMenu1.add(jSeparator1);
 
-        menuSave.setText("Save");
-        menuSave.addActionListener(new java.awt.event.ActionListener() {
+        menuItemSave.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_S, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemSave.setText("Save");
+        menuItemSave.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                menuSaveActionPerformed(evt);
+                menuItemSaveActionPerformed(evt);
             }
         });
-        jMenu1.add(menuSave);
+        jMenu1.add(menuItemSave);
+
+        menuItemSaveAs.setText("Save As...");
+        menuItemSaveAs.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuItemSaveAsActionPerformed(evt);
+            }
+        });
+        jMenu1.add(menuItemSaveAs);
 
         jMenuBar1.add(jMenu1);
+
+        jMenu2.setText("Edit");
+
+        menuItemUndo.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_Z, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemUndo.setText("Undo");
+        menuItemUndo.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuItemUndoActionPerformed(evt);
+            }
+        });
+        jMenu2.add(menuItemUndo);
+
+        menuItemRedo.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_Y, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemRedo.setText("Redo");
+        menuItemRedo.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuItemRedoActionPerformed(evt);
+            }
+        });
+        jMenu2.add(menuItemRedo);
+        jMenu2.add(jSeparator2);
+
+        menuItemCut.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_X, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemCut.setText("Cut");
+        menuItemCut.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuItemCutActionPerformed(evt);
+            }
+        });
+        jMenu2.add(menuItemCut);
+
+        menuItemCopy.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemCopy.setText("Copy");
+        menuItemCopy.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuItemCopyActionPerformed(evt);
+            }
+        });
+        jMenu2.add(menuItemCopy);
+
+        menuItemPaste.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_V, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemPaste.setText("Paste");
+        menuItemPaste.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuItemPasteActionPerformed(evt);
+            }
+        });
+        jMenu2.add(menuItemPaste);
+
+        menuItemClearAll.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_DELETE, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemClearAll.setText("Clear All");
+        menuItemClearAll.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuItemClearAllActionPerformed(evt);
+            }
+        });
+        jMenu2.add(menuItemClearAll);
+        jMenu2.add(jSeparator3);
+
+        menuItemToggleTheme.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_T, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuItemToggleTheme.setText("Toggle Dark Mode");
+        menuItemToggleTheme.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                menuItemToggleThemeActionPerformed(evt);
+            }
+        });
+        jMenu2.add(menuItemToggleTheme);
+
+        jMenuBar1.add(jMenu2);
 
         setJMenuBar(jMenuBar1);
 
@@ -83,60 +227,319 @@ public class TextEditorMatisse extends javax.swing.JFrame {
         setLocationRelativeTo(null);
     }// </editor-fold>//GEN-END:initComponents
 
-    private void menuNewActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuNewActionPerformed
-        txtArea.setText("");
-    }//GEN-LAST:event_menuNewActionPerformed
+    private void menuItemNewActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemNewActionPerformed
+        // 1. Ask about unsaved changes (title ends with '*')
+        if (!confirmDiscardChanges("creating a new file")) {
+            return;
+        }
 
-    private void menuOpenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuOpenActionPerformed
-        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
-        int result = chooser.showOpenDialog(this);
-        if (result == javax.swing.JFileChooser.APPROVE_OPTION) {
-            java.io.File file = chooser.getSelectedFile();
-            try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(file))) {
-                txtArea.read(reader, null);
-            } catch (java.io.IOException ex) {
-                javax.swing.JOptionPane.showMessageDialog(this, "Error opening file: " + ex.getMessage());
+        // 2. Clear the workspace for the new document
+        setTextSilently("");        // Wipe out the old text
+        currentFile = null;         // Reset the file tracker to null
+        undoManager.discardAllEdits(); // Wipes out history from the old file
+        updateWindowTitle();        // Reset title bar to "Text Editor - Untitled"
+        updateCounts();
+    }//GEN-LAST:event_menuItemNewActionPerformed
+
+    private void menuItemOpenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemOpenActionPerformed
+        if (!confirmDiscardChanges("opening another file")) {
+            return;
+        }
+
+        // 1. Create and configure the Open File Chooser
+        javax.swing.JFileChooser fileChooser = new javax.swing.JFileChooser();
+        fileChooser.setDialogTitle("Open Text File");
+
+        // 2. Filter to show text files
+        javax.swing.filechooser.FileNameExtensionFilter filter
+                = new javax.swing.filechooser.FileNameExtensionFilter("Text Files (*.txt)", "txt");
+        fileChooser.setFileFilter(filter);
+
+        // 3. Open the Open Dialog
+        int userSelection = fileChooser.showOpenDialog(this);
+
+        // 4. If the user clicked "Open"
+        if (userSelection == javax.swing.JFileChooser.APPROVE_OPTION) {
+            java.io.File fileToOpen = fileChooser.getSelectedFile();
+
+            // 5. Read the file content line by line (UTF-8 keeps Cyrillic text intact)
+            StringBuilder content = new StringBuilder();
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.FileReader(fileToOpen, java.nio.charset.StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    content.append(line).append("\n");
+                }
+
+                // 6. Put the text into the text area
+                setTextSilently(content.toString());
+                txtArea.setCaretPosition(0);
+
+                currentFile = fileToOpen;      // Keeps track of the file we just opened!
+                undoManager.discardAllEdits(); // No undo into the previous document
+                updateWindowTitle();
+                updateCounts();
+
+            } catch (java.io.IOException e) {
+                javax.swing.JOptionPane.showMessageDialog(this, "Error opening file: " + e.getMessage(),
+                        "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
         }
-    }//GEN-LAST:event_menuOpenActionPerformed
+    }//GEN-LAST:event_menuItemOpenActionPerformed
 
-    private void menuSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuSaveActionPerformed
-        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
-        int result = chooser.showSaveDialog(this);
-        if (result == javax.swing.JFileChooser.APPROVE_OPTION) {
-            java.io.File file = chooser.getSelectedFile();
-            try (java.io.BufferedWriter writer = new java.io.BufferedWriter(new java.io.FileWriter(file))) {
-                txtArea.write(writer);
-            } catch (java.io.IOException ex) {
-                javax.swing.JOptionPane.showMessageDialog(this, "Error saving file: " + ex.getMessage());
-            }
+    private void menuItemSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemSaveActionPerformed
+        // If the file hasn't been saved yet, force "Save As..." behavior
+        if (currentFile == null) {
+            menuItemSaveAsActionPerformed(evt);
+        } else {
+            // If it already exists, just save directly to it without opening a dialog
+            executeSave(currentFile);
         }
-    }//GEN-LAST:event_menuSaveActionPerformed
+    }//GEN-LAST:event_menuItemSaveActionPerformed
+
+    private void menuItemSaveAsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemSaveAsActionPerformed
+        javax.swing.JFileChooser fileChooser = new javax.swing.JFileChooser();
+        fileChooser.setDialogTitle("Save As...");
+
+        javax.swing.filechooser.FileNameExtensionFilter filter
+                = new javax.swing.filechooser.FileNameExtensionFilter("Text Files (*.txt)", "txt");
+        fileChooser.setFileFilter(filter);
+
+        int userSelection = fileChooser.showSaveDialog(this);
+
+        if (userSelection == javax.swing.JFileChooser.APPROVE_OPTION) {
+            java.io.File fileToSave = fileChooser.getSelectedFile();
+            String filePath = fileToSave.getAbsolutePath();
+
+            // Auto-add .txt if missing
+            if (!filePath.toLowerCase().endsWith(".txt")) {
+                fileToSave = new java.io.File(filePath + ".txt");
+            }
+
+            // --- OVERWRITE CHECK START ---
+            if (fileToSave.exists()) {
+                int response = javax.swing.JOptionPane.showConfirmDialog(
+                        this,
+                        "The file '" + fileToSave.getName() + "' already exists.\nDo you want to replace it?",
+                        "Confirm Overwrite",
+                        javax.swing.JOptionPane.YES_NO_OPTION,
+                        javax.swing.JOptionPane.WARNING_MESSAGE
+                );
+
+                // If the user clicks "No" or closes the dialog, stop the save process completely
+                if (response != javax.swing.JOptionPane.YES_OPTION) {
+                    return;
+                }
+            }
+            // --- OVERWRITE CHECK END ---
+
+            // Save the file reference and write the text
+            currentFile = fileToSave;
+            executeSave(currentFile);
+        }
+    }//GEN-LAST:event_menuItemSaveAsActionPerformed
+
+    private void menuItemUndoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemUndoActionPerformed
+        if (undoManager.canUndo()) {
+            undoManager.undo();
+        }
+    }//GEN-LAST:event_menuItemUndoActionPerformed
+
+    private void menuItemRedoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemRedoActionPerformed
+        if (undoManager.canRedo()) {
+            undoManager.redo();
+        }
+    }//GEN-LAST:event_menuItemRedoActionPerformed
+
+    private void menuItemCutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemCutActionPerformed
+        txtArea.cut(); // Cuts selected text to the system clipboard
+    }//GEN-LAST:event_menuItemCutActionPerformed
+
+    private void menuItemCopyActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemCopyActionPerformed
+        txtArea.copy(); // Copies selected text to the system clipboard
+    }//GEN-LAST:event_menuItemCopyActionPerformed
+
+    private void menuItemPasteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemPasteActionPerformed
+        txtArea.paste(); // Pastes text from the system clipboard
+    }//GEN-LAST:event_menuItemPasteActionPerformed
+
+    private void menuItemClearAllActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemClearAllActionPerformed
+        txtArea.setText(""); // Clears all text; the title gets '*' and Undo can bring it back
+    }//GEN-LAST:event_menuItemClearAllActionPerformed
+
+    private void menuItemToggleThemeActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_menuItemToggleThemeActionPerformed
+        // Flip the boolean switch (true becomes false, false becomes true)
+        isDarkMode = !isDarkMode;
+
+        // Update the menu text dynamically so it makes sense to the user
+        if (isDarkMode) {
+            menuItemToggleTheme.setText("Toggle Light Mode");
+        } else {
+            menuItemToggleTheme.setText("Toggle Dark Mode");
+        }
+
+        // Apply the colors!
+        applyTheme();
+    }//GEN-LAST:event_menuItemToggleThemeActionPerformed
+
+    private void txtAreaKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_txtAreaKeyReleased
+        updateCounts(); // Updates numbers dynamically as you type
+    }//GEN-LAST:event_txtAreaKeyReleased
 
     private void formWindowClosing(java.awt.event.WindowEvent evt) {//GEN-FIRST:event_formWindowClosing
-        // Check if the text area is empty.
-        if (!txtArea.getText().trim().isEmpty()) {
-
-            // Show a confirmation dialog popup
-            int response = javax.swing.JOptionPane.showConfirmDialog(
-                    this,
-                    "You have unsaved text. Are you sure you want to exit?",
-                    "Exit Warning",
-                    javax.swing.JOptionPane.YES_NO_OPTION,
-                    javax.swing.JOptionPane.WARNING_MESSAGE
-            );
-
-            // If the user clicks YES, close the program cleanly
-            if (response == javax.swing.JOptionPane.YES_OPTION) {
-                System.exit(0);
-            }
-            // If they click NO, do nothing (the window stays open)
-
-        } else {
-            // If the text area is completely empty anyway, just close immediately
+        // Ask about unsaved changes before closing; Cancel keeps the window open
+        if (confirmDiscardChanges("exiting")) {
             System.exit(0);
         }
     }//GEN-LAST:event_formWindowClosing
+
+    // ===================== Helper methods =====================
+
+    /**
+     * Writes the text area content to the file and removes '*' from the title.
+     */
+    private boolean executeSave(java.io.File file) {
+        try (java.io.FileWriter writer = new java.io.FileWriter(file, java.nio.charset.StandardCharsets.UTF_8)) {
+            writer.write(txtArea.getText());
+
+            // Remove the asterisk by refreshing the title bar text
+            updateWindowTitle();
+
+            javax.swing.JOptionPane.showMessageDialog(this, "File saved successfully!", "Success",
+                    javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            return true;
+        } catch (java.io.IOException e) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Error saving file: " + e.getMessage(), "Error",
+                    javax.swing.JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
+    /**
+     * Shows "Text Editor - file name" (or "Untitled") in the window title.
+     */
+    private void updateWindowTitle() {
+        if (currentFile == null) {
+            this.setTitle(APP_NAME + " - Untitled");
+        } else {
+            // Displays only the file name (e.g., document.txt) instead of the long full path
+            this.setTitle(APP_NAME + " - " + currentFile.getName());
+        }
+    }
+
+    /**
+     * If the document has unsaved changes, asks the user what to do.
+     * Returns true when it is safe to continue (saved or changes discarded).
+     */
+    private boolean confirmDiscardChanges(String action) {
+        if (!this.getTitle().endsWith("*")) {
+            return true;
+        }
+        int response = javax.swing.JOptionPane.showConfirmDialog(
+                this,
+                "You have unsaved changes. Do you want to save them before " + action + "?",
+                "Unsaved Changes",
+                javax.swing.JOptionPane.YES_NO_CANCEL_OPTION,
+                javax.swing.JOptionPane.WARNING_MESSAGE
+        );
+
+        if (response == javax.swing.JOptionPane.YES_OPTION) {
+            // Trigger the Save action code
+            menuItemSaveActionPerformed(null);
+            // If they cancelled out of the save dialog, the asterisk is still there
+            return !this.getTitle().endsWith("*");
+        }
+        // "No" - discard changes; "Cancel" or closing the popup - stop completely
+        return response == javax.swing.JOptionPane.NO_OPTION;
+    }
+
+    /**
+     * Called by the DocumentListener for every change made by the user.
+     */
+    private void textChanged() {
+        if (loadingText) {
+            return;
+        }
+        // Add a star to show there are unsaved changes
+        if (!this.getTitle().endsWith("*")) {
+            this.setTitle(this.getTitle() + "*");
+        }
+        updateCounts();
+    }
+
+    /**
+     * Replaces the text without marking the document as modified.
+     */
+    private void setTextSilently(String text) {
+        loadingText = true;
+        try {
+            txtArea.setText(text);
+        } finally {
+            loadingText = false;
+        }
+    }
+
+    /**
+     * Counts words and characters and shows them in the status bar.
+     */
+    private void updateCounts() {
+        String text = txtArea.getText();
+
+        // Count characters (including spaces and line breaks)
+        int charCount = text.length();
+
+        // Count words (trim whitespace and split by any sequence of spaces/newlines)
+        int wordCount = 0;
+        if (!text.trim().isEmpty()) {
+            // The regex "\\s+" splits by one or more spaces, tabs, or newlines
+            wordCount = text.trim().split("\\s+").length;
+        }
+
+        // Update the label text dynamically
+        lblCounts.setText("Words: " + wordCount + " | Characters: " + charCount);
+    }
+
+    /**
+     * Applies the dark or light color palette to the editor components.
+     */
+    private void applyTheme() {
+        // 1. Define custom Colors for Dark and Light palettes
+        java.awt.Color darkBackground = new java.awt.Color(43, 43, 43);
+        java.awt.Color darkForeground = new java.awt.Color(187, 187, 187);
+        java.awt.Color darkCaret = java.awt.Color.WHITE;
+
+        java.awt.Color lightBackground = java.awt.Color.WHITE;
+        java.awt.Color lightForeground = java.awt.Color.BLACK;
+        java.awt.Color lightCaret = java.awt.Color.BLACK;
+
+        // 2. Choose the active palette based on the boolean state
+        java.awt.Color bg = isDarkMode ? darkBackground : lightBackground;
+        java.awt.Color fg = isDarkMode ? darkForeground : lightForeground;
+        java.awt.Color caret = isDarkMode ? darkCaret : lightCaret;
+
+        // 3. Update the Text Area
+        txtArea.setBackground(bg);
+        txtArea.setForeground(fg);
+        txtArea.setCaretColor(caret); // Changes the blinking typing line color
+
+        // 4. Update the Status Bar Panel at the bottom
+        statusBarPanel.setBackground(bg);
+        lblCounts.setForeground(fg);
+
+        // 5. Update Menu Bar and Item Text colors to match
+        jMenuBar1.setOpaque(true);
+        jMenuBar1.setBackground(bg);
+        jMenuBar1.setForeground(fg);
+        jMenu1.setForeground(fg);
+        jMenu2.setForeground(fg);
+
+        // 6. Scroll pane edges in the same color
+        jScrollPane1.setBackground(bg);
+        jScrollPane1.getViewport().setBackground(bg);
+
+        // 7. Refresh the visual frame to apply changes immediately
+        this.repaint();
+    }
 
     /**
      * @param args the command line arguments
@@ -162,11 +565,25 @@ public class TextEditorMatisse extends javax.swing.JFrame {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JMenu jMenu1;
+    private javax.swing.JMenu jMenu2;
     private javax.swing.JMenuBar jMenuBar1;
     private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JMenuItem menuNew;
-    private javax.swing.JMenuItem menuOpen;
-    private javax.swing.JMenuItem menuSave;
+    private javax.swing.JPopupMenu.Separator jSeparator1;
+    private javax.swing.JPopupMenu.Separator jSeparator2;
+    private javax.swing.JPopupMenu.Separator jSeparator3;
+    private javax.swing.JLabel lblCounts;
+    private javax.swing.JMenuItem menuItemClearAll;
+    private javax.swing.JMenuItem menuItemCopy;
+    private javax.swing.JMenuItem menuItemCut;
+    private javax.swing.JMenuItem menuItemNew;
+    private javax.swing.JMenuItem menuItemOpen;
+    private javax.swing.JMenuItem menuItemPaste;
+    private javax.swing.JMenuItem menuItemRedo;
+    private javax.swing.JMenuItem menuItemSave;
+    private javax.swing.JMenuItem menuItemSaveAs;
+    private javax.swing.JMenuItem menuItemToggleTheme;
+    private javax.swing.JMenuItem menuItemUndo;
+    private javax.swing.JPanel statusBarPanel;
     private javax.swing.JTextArea txtArea;
     // End of variables declaration//GEN-END:variables
 }
